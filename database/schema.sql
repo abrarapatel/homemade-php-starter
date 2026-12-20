@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS habit_tracker (
+    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `date` DATE NOT NULL,
+    `hour` TINYINT UNSIGNED NOT NULL,
+    `value` VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_habit_date_hour (`date`, `hour`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

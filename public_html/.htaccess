@@ -2,7 +2,12 @@
 
 RewriteEngine On
 
-# Redirect Trailing Slashes If Not A Folder...
+# Pass Authorization header to PHP (needed under CGI/FastCGI)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Redirect Trailing Slashes If Not A Folder (GET/HEAD only so POST bodies are preserved)...
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteRule ^(.*)/$ /$1 [L,R=301]
 

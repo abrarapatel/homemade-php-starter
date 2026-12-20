@@ -7,7 +7,7 @@ class AuthMiddleware
 {
     /**
      * Check if user is authenticated
-     * 
+     *
      * @return bool
      */
     public static function check()
@@ -16,8 +16,60 @@ class AuthMiddleware
     }
 
     /**
+     * Extract static API token from Authorization Bearer or X-API-Token header.
+     */
+    public static function extractApiToken(): ?string
+    {
+        $authHeader = self::getHeaderValue('Authorization', ['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION']);
+        if ($authHeader !== null && preg_match('/^Bearer\s+(\S+)$/i', $authHeader, $matches)) {
+            return $matches[1];
+        }
+
+        $apiTokenHeader = self::getHeaderValue('X-API-Token', ['HTTP_X_API_TOKEN']);
+        if ($apiTokenHeader !== null && $apiTokenHeader !== '') {
+            return $apiTokenHeader;
+        }
+
+        return null;
+    }
+
+    /**
+     * Validate the incoming API token against the configured static token.
+     */
+    public static function checkApiToken(?string $expectedToken = null): bool
+    {
+        $expected = $expectedToken ?? self::getConfiguredApiToken();
+        if ($expected === '') {
+            return false;
+        }
+
+        $provided = self::extractApiToken();
+        if ($provided === null || $provided === '') {
+            return false;
+        }
+
+        return hash_equals($expected, $provided);
+    }
+
+    /**
+     * Enforce static bearer token authentication for API endpoints.
+     */
+    public static function requireApiToken(?string $expectedToken = null): void
+    {
+        $expected = $expectedToken ?? self::getConfiguredApiToken();
+        if ($expected === '') {
+            Response::json(['success' => false, 'message' => 'Server API token is not configured'], 500);
+        }
+
+        if (!self::checkApiToken($expected)) {
+            header('WWW-Authenticate: Bearer');
+            Response::json(['success' => false, 'message' => 'Unauthorized'], 401);
+        }
+    }
+
+    /**
      * Require authentication or redirect to login
-     * 
+     *
      * @param string $redirectUrl Optional custom redirect URL
      * @return void
      */
@@ -36,7 +88,7 @@ class AuthMiddleware
 
     /**
      * Login user
-     * 
+     *
      * @param string $username
      * @param string $password
      * @return bool
@@ -63,7 +115,7 @@ class AuthMiddleware
 
     /**
      * Logout user
-     * 
+     *
      * @return void
      */
     public static function logout()
@@ -82,7 +134,7 @@ class AuthMiddleware
 
     /**
      * Get intended URL after login
-     * 
+     *
      * @param string $default
      * @return string
      */
@@ -96,5 +148,41 @@ class AuthMiddleware
 
         // Return default with BASE_URL
         return (defined('BASE_URL') ? BASE_URL : '/') . $default;
+    }
+
+    private static function getConfiguredApiToken(): string
+    {
+        $authConfig = require __DIR__ . '/../config/auth.php';
+        return isset($authConfig['api_token']) ? (string) $authConfig['api_token'] : '';
+    }
+
+    private static function getHeaderValue(string $headerName, array $serverKeys): ?string
+    {
+        foreach ($serverKeys as $key) {
+            if (!empty($_SERVER[$key])) {
+                return trim((string) $_SERVER[$key]);
+            }
+        }
+
+        $headerSources = [];
+        if (function_exists('getallheaders')) {
+            $headerSources[] = getallheaders();
+        }
+        if (function_exists('apache_request_headers')) {
+            $headerSources[] = apache_request_headers();
+        }
+
+        foreach ($headerSources as $headers) {
+            if (!is_array($headers)) {
+                continue;
+            }
+            foreach ($headers as $name => $value) {
+                if (strcasecmp((string) $name, $headerName) === 0) {
+                    return trim((string) $value);
+                }
+            }
+        }
+
+        return null;
     }
 }

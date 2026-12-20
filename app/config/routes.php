@@ -7,5 +7,7 @@ return array(
     ),
   'api' =>
     array(
+      '/api/habits' => 'HabitController@index',
+      '/api/habits' => 'HabitController@insert',
     ),
 );
